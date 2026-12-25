@@ -3,9 +3,8 @@ from calendar import timegm
 from datetime import datetime
 
 import requests
-from jose import jws
-from jose.constants import ALGORITHMS
-from jose.exceptions import ExpiredSignatureError, JWTClaimsError
+from jwt import PyJWS
+from jwt.exceptions import ExpiredSignatureError, InvalidTokenError
 from src.constants import GET_PUBLIC_KEY_API_URL, JWT_ERROR, JWT_PERMISSION, BIOT_BASE_URL, BIOT_SERVICE_USER_ID, \
     BIOT_SERVICE_USER_SECRET_KEY, TRACEPARENT_KEY
 
@@ -97,7 +96,7 @@ def check_jwt(token, traceparent, required_permission=None):
         public_key_response = get_public_key(traceparent)
         public_key = construct_public_key(public_key_response)
 
-        decoded = jws.verify(token, public_key, ALGORITHMS.RS512)
+        decoded = PyJWS().decode(token, public_key, algorithms=["RS512"])
         claims = json.loads(decoded.decode("utf-8"))
 
         if "exp" not in claims:
@@ -105,7 +104,7 @@ def check_jwt(token, traceparent, required_permission=None):
         try:
             exp = int(claims["exp"])
         except ValueError:
-            raise JWTClaimsError("Expiration Time claim (exp) must be an integer.")
+            raise InvalidTokenError("Expiration Time claim (exp) must be an integer.")
         now = timegm(datetime.utcnow().utctimetuple())
         if exp < now:
             raise ExpiredSignatureError("Signature has expired.")
